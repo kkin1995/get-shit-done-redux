@@ -474,3 +474,39 @@ describe('#3668 Integration: local-only scenario — $GSD_TOOLS checked before c
     );
   });
 });
+
+describe('#211: global install fallback present in all workflow GSD_TOOLS blocks', () => {
+  test('every workflow file with GSD_TOOLS block includes $HOME/.claude fallback', () => {
+    // allow-test-rule: source-text-is-the-product
+    // Workflow .md files are the deployed contract — their bash content is what
+    // Claude Code executes. Asserting the fallback line exists is asserting the
+    // deployed behaviour, not grep-testing a .cjs source file.
+    const allFiles = findMdFiles(WORKFLOWS_DIR);
+    const missing = [];
+
+    for (const filePath of allFiles) {
+      const content = fs.readFileSync(filePath, 'utf-8');
+      // Only check files using the standard resolution pattern.
+      // update.md uses GSD_TOOLS in a different context (detect-custom-files with
+      // an explicit $RUNTIME_DIR) that intentionally skips when RUNTIME_DIR is unset.
+      if (!content.includes('RUNTIME_DIR:-$(git rev-parse')) continue;
+
+      if (!content.includes('$HOME/.claude/get-shit-done/bin/gsd-tools.cjs')) {
+        missing.push(path.relative(WORKFLOWS_DIR, filePath));
+      }
+    }
+
+    assert.strictEqual(
+      missing.length,
+      0,
+      [
+        `${missing.length} workflow file(s) missing the global install fallback (#211).`,
+        'Every GSD_TOOLS block must include:',
+        '  [ -f "$GSD_TOOLS" ] || GSD_TOOLS="$HOME/.claude/get-shit-done/bin/gsd-tools.cjs"',
+        '',
+        'Missing in:',
+        ...missing.map((f) => `  - ${f}`),
+      ].join('\n'),
+    );
+  });
+});
